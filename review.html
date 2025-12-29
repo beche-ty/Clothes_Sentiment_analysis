@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Clothing Review Sentiment Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+<style>
+body { font-family: 'Roboto', sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+.container { background: #fff; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); padding: 40px; width: 500px; }
+h1 { text-align: center; color: #333; margin-bottom: 30px; font-size: 26px; }
+label { display: block; margin-top: 15px; font-weight: 500; color: #555; }
+input, select { width: 100%; padding: 12px; margin-top: 5px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; }
+input:focus, select:focus { border-color: #007bff; box-shadow: 0 0 6px rgba(0,123,255,0.3); outline: none; }
+button { width: 100%; margin-top: 25px; padding: 12px; font-size: 16px; font-weight: 600; background-color: #007bff; border: none; border-radius: 8px; color: #fff; cursor: pointer; transition: all 0.3s ease; }
+button:hover { background-color: #0056b3; }
+#result { margin-top: 25px; padding: 20px; border-radius: 12px; font-weight: 600; font-size: 18px; display: none; text-align: center; transition: all 0.3s ease; }
+.positive { background-color: #d4edda; color: #155724; }
+.negative { background-color: #f8d7da; color: #721c24; }
+.uncertain { background-color: #fff3cd; color: #856404; }
+.result-icon { font-size: 30px; display: block; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Clothing Review Sentiment</h1>
+
+<label>Search by Class/Brand</label>
+<input type="text" id="searchInput" placeholder="Type to filter reviews by class/brand">
+
+<label>Select Review</label>
+<select id="reviewDropdown"></select>
+
+<button onclick="analyzeReview()">Analyze</button>
+
+<div id="result">
+    <i class="result-icon fas"></i>
+    <div id="sentiment-text"></div>
+    <div id="probability-text"></div>
+    <div id="confidence-text"></div>
+</div>
+</div>
+
+<script>
+let reviews = [];
+let filteredReviews = [];
+
+async function loadReviews() {
+    const response = await fetch("http://127.0.0.1:8000/reviews");
+    reviews = await response.json();
+    filteredReviews = [...reviews];
+    populateDropdown(filteredReviews);
+}
+
+// Populate the dropdown with reviews
+function populateDropdown(list) {
+    const dropdown = document.getElementById("reviewDropdown");
+    dropdown.innerHTML = list.map(r => `<option value="${r.id}">${r.title} (${r.class_name})</option>`).join('');
+}
+
+// Filter reviews by class/brand
+document.getElementById("searchInput").addEventListener("input", (e) => {
+    const search = e.target.value.toLowerCase();
+    filteredReviews = reviews.filter(r => r.class_name.toLowerCase().includes(search));
+    populateDropdown(filteredReviews);
+});
+
+async function analyzeReview() {
+    const dropdown = document.getElementById("reviewDropdown");
+    if (!dropdown.value) return alert("No review selected");
+
+    const reviewId = dropdown.value;
+    const response = await fetch(`http://127.0.0.1:8000/predict/${reviewId}`);
+    const data = await response.json();
+
+    const resultDiv = document.getElementById("result");
+    const icon = document.querySelector(".result-icon");
+    const sentimentText = document.getElementById("sentiment-text");
+    const probText = document.getElementById("probability-text");
+    const confText = document.getElementById("confidence-text");
+
+    let sentimentClass = "";
+    let iconClass = "";
+
+    if (data.sentiment === "Positive") { sentimentClass = "positive"; iconClass = "fa-smile"; }
+    else if (data.sentiment === "Negative") { sentimentClass = "negative"; iconClass = "fa-frown"; }
+    else { sentimentClass = "uncertain"; iconClass = "fa-meh"; }
+
+    resultDiv.style.display = "block";
+    resultDiv.className = sentimentClass;
+    icon.className = `result-icon fas ${iconClass}`;
+    sentimentText.textContent = `Sentiment: ${data.sentiment}`;
+    probText.textContent = `Probability: ${data.probability.toFixed(2)}`;
+    confText.textContent = `Confidence: ${data.confidence}`;
+}
+
+loadReviews();
+</script>
+</body>
+</html>
